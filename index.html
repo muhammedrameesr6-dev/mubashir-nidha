@@ -930,7 +930,7 @@
     </div>
 
     <audio id="bgMusic" preload="auto">
-      <source src="assets/song.mp3?v=3" type="audio/mpeg">
+      <source src="assets/music.mp3#t=44" type="audio/mpeg">
     </audio>
 
     <!-- Main Story -->
@@ -1112,17 +1112,16 @@
       let musicStarted = false;
 
       function startMusicAt44() {
-        if (!musicStarted) {
-          musicStarted = true;
-          if (bgMusic.readyState >= 1) {
-            bgMusic.currentTime = 44;
-          } else {
-            bgMusic.addEventListener('loadedmetadata', () => {
-              bgMusic.currentTime = 44;
-            }, { once: true });
-          }
+        const shouldSeek = !musicStarted;
+        musicStarted = true;
+        if (shouldSeek && bgMusic.readyState >= 1) {
+          bgMusic.currentTime = 44;
         }
-        return bgMusic.play();
+        return bgMusic.play().then(() => {
+          if (shouldSeek && bgMusic.currentTime < 43) {
+            bgMusic.currentTime = 44;
+          }
+        });
       }
 
       bgMusic.addEventListener('ended', () => {
