@@ -929,8 +929,8 @@
       <div class="door-panel door-right"></div>
     </div>
 
-    <audio id="bgMusic" loop preload="auto">
-      <source src="assets/song.mp3" type="audio/mpeg">
+    <audio id="bgMusic" preload="auto">
+      <source src="assets/song.mp3?v=3" type="audio/mpeg">
     </audio>
 
     <!-- Main Story -->
@@ -1109,6 +1109,26 @@
       const muteBtn = document.getElementById('muteBtn');
 
       let musicMuted = false;
+      let musicStarted = false;
+
+      function startMusicAt44() {
+        if (!musicStarted) {
+          musicStarted = true;
+          if (bgMusic.readyState >= 1) {
+            bgMusic.currentTime = 44;
+          } else {
+            bgMusic.addEventListener('loadedmetadata', () => {
+              bgMusic.currentTime = 44;
+            }, { once: true });
+          }
+        }
+        return bgMusic.play();
+      }
+
+      bgMusic.addEventListener('ended', () => {
+        bgMusic.currentTime = 44;
+        bgMusic.play().catch(() => {});
+      });
 
       function updateMuteIcon() {
         muteBtn.textContent = musicMuted || bgMusic.paused ? '♫̸' : '♫';
@@ -1117,7 +1137,7 @@
       muteBtn.addEventListener('click', () => {
         if (bgMusic.paused) {
           musicMuted = false;
-          bgMusic.play().catch(() => {});
+          startMusicAt44().then(updateMuteIcon).catch(updateMuteIcon);
         } else {
           musicMuted = !musicMuted;
           bgMusic.muted = musicMuted;
@@ -1137,7 +1157,7 @@
         doorStage.classList.add('active');
         story.classList.add('visible');
         opening.classList.add('hidden');
-        bgMusic.play().then(updateMuteIcon).catch(updateMuteIcon);
+        startMusicAt44().then(updateMuteIcon).catch(updateMuteIcon);
 
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
