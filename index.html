@@ -929,7 +929,7 @@
       <div class="door-panel door-right"></div>
     </div>
 
-    <audio id="bgMusic" preload="auto">
+    <audio id="bgMusic" autoplay preload="auto">
       <source src="assets/music.mp3#t=44" type="audio/mpeg">
     </audio>
 
@@ -1129,16 +1129,47 @@
 
       function startMusicAt44() {
         const shouldSeek = !musicStarted;
-        musicStarted = true;
-        if (shouldSeek && bgMusic.readyState >= 1) {
+        if (shouldSeek && bgMusic.readyState >= 1 && bgMusic.currentTime < 43) {
           bgMusic.currentTime = 44;
         }
         return bgMusic.play().then(() => {
           if (shouldSeek && bgMusic.currentTime < 43) {
             bgMusic.currentTime = 44;
           }
+          musicStarted = true;
+          updateMuteIcon();
+          removeAutoplayUnlock();
+        }).catch((err) => {
+          updateMuteIcon();
+          throw err;
         });
       }
+
+      function unlockAutoplayOnce() {
+        if (musicMuted || !bgMusic.paused) {
+          removeAutoplayUnlock();
+          return;
+        }
+        startMusicAt44().catch(() => {});
+      }
+
+      const unlockEvents = ['pointerdown', 'touchstart', 'click', 'keydown'];
+      function removeAutoplayUnlock() {
+        unlockEvents.forEach((evt) => {
+          document.removeEventListener(evt, unlockAutoplayOnce, true);
+        });
+      }
+      unlockEvents.forEach((evt) => {
+        document.addEventListener(evt, unlockAutoplayOnce, true);
+      });
+
+      // Attempt immediate autoplay as soon as page opens
+      bgMusic.addEventListener('canplay', () => {
+        if (!musicStarted && !musicMuted && bgMusic.paused) {
+          startMusicAt44().catch(() => {});
+        }
+      }, { once: true });
+      startMusicAt44().catch(() => {});
 
       bgMusic.addEventListener('ended', () => {
         bgMusic.currentTime = 44;
@@ -1149,10 +1180,11 @@
         muteBtn.textContent = musicMuted || bgMusic.paused ? '♫̸' : '♫';
       }
 
-      muteBtn.addEventListener('click', () => {
+      muteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         if (bgMusic.paused) {
           musicMuted = false;
-          startMusicAt44().then(updateMuteIcon).catch(updateMuteIcon);
+          startMusicAt44().catch(() => {});
         } else {
           musicMuted = !musicMuted;
           bgMusic.muted = musicMuted;
@@ -1172,7 +1204,9 @@
         doorStage.classList.add('active');
         story.classList.add('visible');
         opening.classList.add('hidden');
-        startMusicAt44().then(updateMuteIcon).catch(updateMuteIcon);
+        if (!musicMuted) {
+          startMusicAt44().catch(() => {});
+        }
 
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
