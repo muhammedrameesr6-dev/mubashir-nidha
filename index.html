@@ -88,39 +88,6 @@
       }
     }
 
-    /* Floating Music Button */
-    .mute-btn {
-      position: fixed;
-      top: 16px;
-      right: 16px;
-      z-index: 70;
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      border: 1px solid rgba(198, 161, 91, 0.55);
-      background: rgba(36, 18, 9, 0.55);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      color: var(--gold-light);
-      font-size: 16px;
-      line-height: 1;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      transition: transform 0.2s ease, background 0.2s ease;
-    }
-
-    @media (min-width: 701px) {
-      .mute-btn {
-        position: absolute;
-      }
-    }
-
-    .mute-btn:hover {
-      background: rgba(36, 18, 9, 0.82);
-      transform: scale(1.06);
-    }
-
     /* Pre-open Overlay */
     #opening {
       position: fixed;
@@ -902,8 +869,6 @@
 </head>
 <body class="locked">
   <div class="stage">
-    <button id="muteBtn" class="mute-btn" type="button" aria-label="Toggle background music" title="Toggle music">♫</button>
-
     <!-- Opening Doors Screen -->
     <div id="opening">
       <div class="opening-top">
@@ -929,8 +894,9 @@
       <div class="door-panel door-right"></div>
     </div>
 
-    <audio id="bgMusic" autoplay preload="auto">
-      <source src="assets/music.mp3#t=44" type="audio/mpeg">
+    <audio id="bgMusic" autoplay playsinline webkit-playsinline preload="auto">
+      <source src="assets/music.webm" type="audio/webm; codecs=opus">
+      <source src="assets/music.webm" type="audio/webm">
     </audio>
 
     <!-- Main Story -->
@@ -1122,38 +1088,46 @@
       const doorStage = document.getElementById('doorStage');
       const story = document.getElementById('story');
       const bgMusic = document.getElementById('bgMusic');
-      const muteBtn = document.getElementById('muteBtn');
 
-      let musicMuted = false;
       let musicStarted = false;
+      let musicSeeked = false;
+
+      function seekTo44Safely() {
+        if (musicSeeked) return;
+        try {
+          if (bgMusic.readyState >= 1) {
+            if (bgMusic.currentTime < 43) {
+              bgMusic.currentTime = 44;
+            }
+            musicSeeked = true;
+          }
+        } catch (e) {}
+      }
+
+      bgMusic.addEventListener('loadedmetadata', seekTo44Safely);
 
       function startMusicAt44() {
-        const shouldSeek = !musicStarted;
-        if (shouldSeek && bgMusic.readyState >= 1 && bgMusic.currentTime < 43) {
-          bgMusic.currentTime = 44;
+        seekTo44Safely();
+        const p = bgMusic.play();
+        if (p && typeof p.then === 'function') {
+          return p.then(() => {
+            musicStarted = true;
+            seekTo44Safely();
+            removeAutoplayUnlock();
+          });
         }
-        return bgMusic.play().then(() => {
-          if (shouldSeek && bgMusic.currentTime < 43) {
-            bgMusic.currentTime = 44;
-          }
-          musicStarted = true;
-          updateMuteIcon();
-          removeAutoplayUnlock();
-        }).catch((err) => {
-          updateMuteIcon();
-          throw err;
-        });
+        return Promise.resolve();
       }
 
       function unlockAutoplayOnce() {
-        if (musicMuted || !bgMusic.paused) {
+        if (!bgMusic.paused && musicStarted) {
           removeAutoplayUnlock();
           return;
         }
         startMusicAt44().catch(() => {});
       }
 
-      const unlockEvents = ['pointerdown', 'touchstart', 'click', 'keydown'];
+      const unlockEvents = ['pointerup', 'touchend', 'click', 'keydown'];
       function removeAutoplayUnlock() {
         unlockEvents.forEach((evt) => {
           document.removeEventListener(evt, unlockAutoplayOnce, true);
@@ -1165,31 +1139,15 @@
 
       // Attempt immediate autoplay as soon as page opens
       bgMusic.addEventListener('canplay', () => {
-        if (!musicStarted && !musicMuted && bgMusic.paused) {
+        if (!musicStarted && bgMusic.paused) {
           startMusicAt44().catch(() => {});
         }
       }, { once: true });
       startMusicAt44().catch(() => {});
 
       bgMusic.addEventListener('ended', () => {
-        bgMusic.currentTime = 44;
+        try { bgMusic.currentTime = 44; } catch (e) {}
         bgMusic.play().catch(() => {});
-      });
-
-      function updateMuteIcon() {
-        muteBtn.textContent = musicMuted || bgMusic.paused ? '♫̸' : '♫';
-      }
-
-      muteBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (bgMusic.paused) {
-          musicMuted = false;
-          startMusicAt44().catch(() => {});
-        } else {
-          musicMuted = !musicMuted;
-          bgMusic.muted = musicMuted;
-        }
-        updateMuteIcon();
       });
 
       function finishTransition() {
@@ -1204,9 +1162,7 @@
         doorStage.classList.add('active');
         story.classList.add('visible');
         opening.classList.add('hidden');
-        if (!musicMuted) {
-          startMusicAt44().catch(() => {});
-        }
+        startMusicAt44().catch(() => {});
 
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
